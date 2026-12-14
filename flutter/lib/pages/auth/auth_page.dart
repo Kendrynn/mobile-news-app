@@ -16,6 +16,8 @@ class _AuthPageState extends State<AuthPage> {
   final email = TextEditingController();
   final pass = TextEditingController();
 
+  static final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
   bool register = false;
   bool busy = false;
   bool hidden = true;
@@ -59,7 +61,17 @@ class _AuthPageState extends State<AuthPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Scaffold(
+      appBar: AppBar(
+        leading: IconButton(
+          tooltip: 'Kembali',
+          onPressed: busy ? null : () => Navigator.pop(context, false),
+          icon: const Icon(Icons.arrow_back),
+        ),
+        title: Text(register ? 'Daftar Akun' : 'Masuk'),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -113,10 +125,10 @@ class _AuthPageState extends State<AuthPage> {
                     const SizedBox(height: 30),
                     Text(
                       register ? 'Buat akun baru' : 'Selamat datang',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w800,
-                        color: ink,
+                        color: scheme.onSurface,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -146,9 +158,13 @@ class _AuthPageState extends State<AuthPage> {
                         labelText: 'Email',
                         prefixIcon: Icon(Icons.mail_outline),
                       ),
-                      validator: (value) => !(value ?? '').contains('@')
-                          ? 'Masukkan email valid'
-                          : null,
+                      validator: (value) {
+                        final text = (value ?? '').trim();
+                        if (!_emailPattern.hasMatch(text) || text.length > 190) {
+                          return 'Masukkan format email yang valid';
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
@@ -166,9 +182,12 @@ class _AuthPageState extends State<AuthPage> {
                           ),
                         ),
                       ),
-                      validator: (value) => (value ?? '').length < 8
-                          ? 'Minimal 8 karakter'
-                          : null,
+                      validator: (value) {
+                        final text = value ?? '';
+                        if (text.length < 8) return 'Minimal 8 karakter';
+                        if (text.length > 72) return 'Maksimal 72 karakter';
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 22),
                     FilledButton(
@@ -194,13 +213,13 @@ class _AuthPageState extends State<AuthPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
+                    Text(
                       'PROYEK PRAKTIKUM  •  FLUTTER + MYSQL',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 10,
                         letterSpacing: 1.2,
-                        color: Colors.black54,
+                        color: scheme.onSurfaceVariant,
                       ),
                     ),
                   ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/api_client.dart';
+import '../../utils/date_format.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/load_error.dart';
 import '../reader/basic_detail_page.dart';
@@ -16,7 +17,9 @@ class ManagePage extends StatefulWidget {
 }
 
 class _ManagePageState extends State<ManagePage> {
+  final searchCtrl = TextEditingController();
   late Future<List<Json>> future;
+  String search = '';
   bool busy = false;
 
   bool get news => widget.type == 'articles';
@@ -37,8 +40,21 @@ class _ManagePageState extends State<ManagePage> {
     reload();
   }
 
+  @override
+  void dispose() {
+    searchCtrl.dispose();
+    super.dispose();
+  }
+
   void reload() {
     future = api.list(widget.type);
+  }
+
+  Future<void> refresh() async {
+    setState(reload);
+    try {
+      await future;
+    } catch (_) {}
   }
 
   Future<void> edit([Json? row]) async {
@@ -118,12 +134,25 @@ class _ManagePageState extends State<ManagePage> {
     }
   }
 
+  bool _matches(Json row) {
+    final q = search.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    final haystack = news
+        ? '${row['title']} ${row['category']} ${row['author']}'
+        : cats
+            ? '${row['name']}'
+            : moderation
+                ? '${row['name']} ${row['title']} ${row['comment']}'
+                : '${row['name']} ${row['email']}';
+    return haystack.toLowerCase().contains(q);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Row(
             children: [
               Expanded(
@@ -144,6 +173,27 @@ class _ManagePageState extends State<ManagePage> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: TextField(
+            controller: searchCtrl,
+            onChanged: (value) => setState(() => search = value),
+            decoration: InputDecoration(
+              hintText: 'Cari ${label.toLowerCase()}...',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.isNotEmpty
+                  ? IconButton(
+                      tooltip: 'Hapus pencarian',
+                      onPressed: () {
+                        searchCtrl.clear();
+                        setState(() => search = '');
+                      },
+                      icon: const Icon(Icons.close),
+                    )
+                  : null,
+            ),
+          ),
+        ),
         Expanded(
           child: FutureBuilder<List<Json>>(
             future: future,
@@ -154,74 +204,98 @@ class _ManagePageState extends State<ManagePage> {
               if (snapshot.hasError) {
                 return LoadError(snapshot.error!, () => setState(reload));
               }
-              if (snapshot.data!.isEmpty) {
-                return const Center(child: Text('Belum ada data.'));
+
+              final filtered = snapshot.data!.where(_matches).toList();
+              if (filtered.isEmpty) {
+                return RefreshIndicator(
+                  onRefresh: refresh,
+                  child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.all(40),
+                        child: Center(
+                          child: Text(
+                            search.trim().isEmpty
+                                ? 'Belum ada data.'
+                                : 'Data tidak ditemukan.',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
               }
 
-              return ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                itemCount: snapshot.data!.length,
-                itemBuilder: (context, index) {
-                  final row = snapshot.data![index];
-                  return Card(
-                    child: ListTile(
-                      onTap: news
-                          ? () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => BasicDetail(number(row['id'])),
-                              ),
-                            )
-                          : null,
-                      leading: Icon(
-                        news
-                            ? Icons.article_outlined
-                            : cats
-                                ? Icons.category_outlined
-                                : moderation
-                                    ? Icons.chat_outlined
-                                    : Icons.person_outline,
-                      ),
-                      title: Text(
-                        str(news ? row['title'] : row['name']),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      subtitle: Text(
-                        str(
+              return RefreshIndicator(
+                onRefresh: refresh,
+                child: ListView.builder(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  itemCount: filtered.length,
+                  itemBuilder: (context, index) {
+                    final row = filtered[index];
+                    return Card(
+                      child: ListTile(
+                        onTap: news
+                            ? () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) =>
+                                      BasicDetail(number(row['id'])),
+                                ),
+                              )
+                            : null,
+                        leading: Icon(
                           news
-                              ? row['category']
-                              : moderation
-                                  ? '${row['title']}\n${row['comment']}'
-                                  : row['email'],
+                              ? Icons.article_outlined
+                              : cats
+                                  ? Icons.category_outlined
+                                  : moderation
+                                      ? Icons.chat_outlined
+                                      : Icons.person_outline,
                         ),
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: PopupMenuButton<String>(
-                        enabled: !busy,
-                        onSelected: (value) {
-                          if (value == 'edit') {
-                            edit(row);
-                          } else {
-                            remove(row);
-                          }
-                        },
-                        itemBuilder: (_) => [
-                          if (news || cats)
+                        title: Text(
+                          str(news ? row['title'] : row['name']),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        subtitle: cats
+                            ? null
+                            : Text(
+                                news
+                                    ? '${row['category']} • ${formatDate(row['created_at'])}'
+                                    : moderation
+                                        ? '${row['title']}\n${row['comment']}'
+                                        : '${row['email']} • ${formatDate(row['created_at'])}',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                        trailing: PopupMenuButton<String>(
+                          enabled: !busy,
+                          onSelected: (value) {
+                            if (value == 'edit') {
+                              edit(row);
+                            } else {
+                              remove(row);
+                            }
+                          },
+                          itemBuilder: (_) => [
+                            if (news || cats)
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit'),
+                              ),
                             const PopupMenuItem(
-                              value: 'edit',
-                              child: Text('Edit'),
+                              value: 'delete',
+                              child: Text('Hapus'),
                             ),
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Hapus'),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                },
+                    );
+                  },
+                ),
               );
             },
           ),

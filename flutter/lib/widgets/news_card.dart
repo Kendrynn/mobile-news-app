@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/date_format.dart';
 import 'news_image.dart';
 
 class NewsCard extends StatelessWidget {
   final Json article;
   final VoidCallback onTap;
   final bool featured;
+  final int? rank;
 
-  const NewsCard(this.article, this.onTap, {super.key, this.featured = false});
+  const NewsCard(
+    this.article,
+    this.onTap, {
+    super.key,
+    this.featured = false,
+    this.rank,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Card(
-      color: Colors.white,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -25,7 +32,7 @@ class NewsCard extends StatelessWidget {
                   children: [
                     NewsImage(str(article['image_url']), height: 210),
                     const SizedBox(height: 12),
-                    _info(),
+                    _info(context),
                   ],
                 )
               : Row(
@@ -36,7 +43,7 @@ class NewsCard extends StatelessWidget {
                       child: NewsImage(str(article['image_url']), height: 104),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(child: _info()),
+                    Expanded(child: _info(context)),
                   ],
                 ),
         ),
@@ -44,18 +51,46 @@ class NewsCard extends StatelessWidget {
     );
   }
 
-  Widget _info() {
+  Widget _info(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          str(article['category']).toUpperCase(),
-          style: const TextStyle(
-            color: blue,
-            fontSize: 11,
-            fontWeight: FontWeight.bold,
-            letterSpacing: 1,
-          ),
+        Row(
+          children: [
+            if (rank != null) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                margin: const EdgeInsets.only(right: 8),
+                decoration: BoxDecoration(
+                  color: blue.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '#$rank',
+                  style: const TextStyle(
+                    color: blue,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+            Expanded(
+              child: Text(
+                str(article['category']).toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: blue,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1,
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 5),
         Text(
@@ -65,13 +100,13 @@ class NewsCard extends StatelessWidget {
           style: TextStyle(
             fontSize: featured ? 23 : 16,
             fontWeight: FontWeight.w800,
-            color: ink,
+            color: scheme.onSurface,
           ),
         ),
         const SizedBox(height: 8),
         Text(
-          '${article['author']} • ${str(article['created_at']).split(' ').first}',
-          style: const TextStyle(fontSize: 11, color: Colors.black54),
+          '${article['author']} • ${formatDate(article['created_at'])}',
+          style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 6),
         Text(

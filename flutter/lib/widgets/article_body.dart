@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../theme/app_theme.dart';
+import '../utils/date_format.dart';
 import 'news_image.dart';
 
 class ArticleBody extends StatelessWidget {
@@ -10,6 +11,8 @@ class ArticleBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -24,15 +27,18 @@ class ArticleBody extends StatelessWidget {
         const SizedBox(height: 12),
         Text(
           str(article['title']),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 32,
             fontWeight: FontWeight.w900,
-            color: ink,
+            color: scheme.onSurface,
             height: 1.15,
           ),
         ),
         const SizedBox(height: 14),
-        Text('${article['author']} • ${article['created_at']}'),
+        Text(
+          '${article['author']} • ${formatDate(article['created_at'], withTime: true)}',
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
         const SizedBox(height: 18),
         NewsImage(str(article['image_url']), height: 240),
         const SizedBox(height: 20),

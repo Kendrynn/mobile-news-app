@@ -134,8 +134,21 @@ class _ArticleEditorState extends State<ArticleEditor> {
                   controller: image,
                   decoration: const InputDecoration(
                     labelText: 'URL gambar HTTPS (opsional)',
+                    hintText: 'https://...',
                   ),
                   onChanged: (_) => setState(() {}),
+                  validator: (value) {
+                    final text = (value ?? '').trim();
+                    if (text.isEmpty) return null;
+                    if (text.length > 500) return 'URL maksimal 500 karakter';
+                    final uri = Uri.tryParse(text);
+                    if (uri == null ||
+                        uri.scheme != 'https' ||
+                        uri.host.isEmpty) {
+                      return 'URL gambar harus diawali https:// yang valid';
+                    }
+                    return null;
+                  },
                 ),
                 const SizedBox(height: 10),
                 NewsImage(image.text, height: 140),
