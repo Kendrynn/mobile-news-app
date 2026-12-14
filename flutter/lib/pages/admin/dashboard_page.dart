@@ -23,6 +23,13 @@ class _DashboardState extends State<Dashboard> {
     future = api.request('GET', 'stats');
   }
 
+  Future<void> refresh() async {
+    setState(reload);
+    try {
+      await future;
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<Json>(
@@ -46,8 +53,11 @@ class _DashboardState extends State<Dashboard> {
           Icons.thumb_up_alt_outlined,
         ];
 
-        return ListView(
-          padding: const EdgeInsets.all(18),
+        return RefreshIndicator(
+          onRefresh: refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(18),
           children: [
             Container(
               padding: const EdgeInsets.all(24),
@@ -123,7 +133,8 @@ class _DashboardState extends State<Dashboard> {
               ),
             ),
           ],
-        );
+        ),
+      );
       },
     );
   }

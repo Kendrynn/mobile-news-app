@@ -11,6 +11,7 @@ class NameDialog extends StatefulWidget {
 }
 
 class _NameDialogState extends State<NameDialog> {
+  final form = GlobalKey<FormState>();
   late final ctrl = TextEditingController(text: widget.initial);
 
   @override
@@ -23,10 +24,19 @@ class _NameDialogState extends State<NameDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.title),
-      content: TextField(
-        controller: ctrl,
-        maxLength: 60,
-        decoration: const InputDecoration(labelText: 'Nama'),
+      content: Form(
+        key: form,
+        child: TextFormField(
+          controller: ctrl,
+          maxLength: 60,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nama'),
+          validator: (value) {
+            final text = (value ?? '').trim();
+            if (text.length < 2) return 'Nama minimal 2 karakter';
+            return null;
+          },
+        ),
       ),
       actions: [
         TextButton(
@@ -34,7 +44,11 @@ class _NameDialogState extends State<NameDialog> {
           child: const Text('Batal'),
         ),
         FilledButton(
-          onPressed: () => Navigator.pop(context, ctrl.text),
+          onPressed: () {
+            if (form.currentState!.validate()) {
+              Navigator.pop(context, ctrl.text.trim());
+            }
+          },
           child: const Text('Simpan'),
         ),
       ],

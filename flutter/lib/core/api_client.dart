@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -7,7 +8,21 @@ int number(Object? value) => int.tryParse('$value') ?? 0;
 
 String str(Object? value) => value?.toString() ?? '';
 
+class ArticlePageResult {
+  final List<Json> items;
+  final bool hasMore;
+  final int total;
+
+  const ArticlePageResult({
+    required this.items,
+    required this.hasMore,
+    required this.total,
+  });
+}
+
 class Api {
+  static const _tokenKey = 'newshub_auth_token';
+
   static const base = String.fromEnvironment(
     'API_URL',
     defaultValue: 'http://10.0.2.2/newshub_api/index.php',
@@ -20,16 +35,54 @@ class Api {
   bool get member => role == 'member';
   bool get admin => role == 'admin';
 
+  Future<void> _saveToken(String? value) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (value == null || value.isEmpty) {
+        await prefs.remove(_tokenKey);
+      } else {
+        await prefs.setString(_tokenKey, value);
+      }
+    } catch (_) {
+      // Abaikan jika penyimpanan lokal belum tersedia (mis. saat widget test).
+    }
+  }
+
+  Future<bool> restoreSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString(_tokenKey);
+      if (saved == null || saved.isEmpty) {
+        return false;
+      }
+
+      token = saved;
+      final res = await request('GET', 'profile');
+      user = Map<String, dynamic>.from(res['data'] as Map);
+      return true;
+    } catch (e) {
+      final message = '$e';
+      if (message.contains('HTTP 401')) {
+        token = null;
+        user = null;
+        await _saveToken(null);
+      }
+      return false;
+    }
+  }
+
   Future<Json> request(
     String method,
     String action, {
     int? id,
+    Map<String, String>? params,
     Json? body,
   }) async {
     final uri = Uri.parse(base).replace(
       queryParameters: {
         'action': action,
         if (id != null) 'id': '$id',
+        ...?params,
       },
     );
 
@@ -61,11 +114,48 @@ class Api {
     return decoded;
   }
 
-  Future<List<Json>> list(String action, {int? id}) async {
-    final res = await request('GET', action, id: id);
+  Future<List<Json>> list(
+    String action, {
+    int? id,
+    Map<String, String>? params,
+  }) async {
+    final res = await request('GET', action, id: id, params: params);
     return (res['data'] as List)
         .map((e) => Map<String, dynamic>.from(e as Map))
         .toList();
+  }
+
+  Future<ArticlePageResult> articlesPage({
+    String query = '',
+    int? categoryId,
+    String sort = 'latest',
+    int page = 1,
+    int limit = 10,
+  }) async {
+    final res = await request(
+      'GET',
+      'articles',
+      params: {
+        if (query.trim().isNotEmpty) 'q': query.trim(),
+        if (categoryId != null && categoryId > 0) 'category_id': '$categoryId',
+        'sort': sort,
+        'page': '$page',
+        'limit': '$limit',
+      },
+    );
+
+    final items = (res['data'] as List)
+        .map((e) => Map<String, dynamic>.from(e as Map))
+        .toList();
+    final meta = res['meta'] is Map
+        ? Map<String, dynamic>.from(res['meta'] as Map)
+        : const <String, dynamic>{};
+
+    return ArticlePageResult(
+      items: items,
+      hasMore: meta['has_more'] == true,
+      total: number(meta['total']),
+    );
   }
 
   Future<Json> detail(int id) async {
@@ -81,6 +171,7 @@ class Api {
     );
     user = Map<String, dynamic>.from(res['user'] as Map);
     token = res['token'] as String;
+    await _saveToken(token);
   }
 
   Future<void> register(String name, String email, String password) async {
@@ -91,12 +182,27 @@ class Api {
     );
   }
 
+  Future<void> changePassword(
+    String currentPassword,
+    String newPassword,
+  ) async {
+    await request(
+      'PUT',
+      'password',
+      body: {
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      },
+    );
+  }
+
   Future<void> logout() async {
     try {
       await request('POST', 'logout');
     } finally {
       token = null;
       user = null;
+      await _saveToken(null);
     }
   }
 }

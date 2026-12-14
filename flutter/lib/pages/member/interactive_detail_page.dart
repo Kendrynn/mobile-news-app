@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/api_client.dart';
+import '../../utils/date_format.dart';
 import '../../utils/dialogs.dart';
 import '../../widgets/article_body.dart';
 import '../../widgets/load_error.dart';
@@ -172,6 +174,24 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                             'bookmarks',
                           ),
                   ),
+                  ActionChip(
+                    side: BorderSide.none,
+                    avatar: const Icon(Icons.share_outlined, size: 18),
+                    label: const Text('Bagikan'),
+                    onPressed: () async {
+                      final title = str(article['title']);
+                      final content = str(article['content']);
+                      final excerpt = content.length > 140
+                          ? '${content.substring(0, 140)}...'
+                          : content;
+                      await Clipboard.setData(
+                        ClipboardData(text: '$title\n\n$excerpt\n\n— NewsHub'),
+                      );
+                      if (context.mounted) {
+                        notice(context, 'Ringkasan berita disalin ke clipboard');
+                      }
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -234,7 +254,9 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                       str(item['name']),
                       style: const TextStyle(fontWeight: FontWeight.bold),
                     ),
-                    subtitle: Text('${item['comment']}\n${item['created_at']}'),
+                    subtitle: Text(
+                      '${item['comment']}\n${formatDate(item['created_at'], withTime: true)}',
+                    ),
                     trailing: api.member &&
                             number(item['user_id']) == number(api.user?['id'])
                         ? IconButton(

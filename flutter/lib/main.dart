@@ -15,11 +15,16 @@ class NewsHub extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'NewsHub',
-      theme: newsTheme,
-      home: const Hub(),
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, mode, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'NewsHub',
+        theme: newsTheme,
+        darkTheme: newsDarkTheme,
+        themeMode: mode,
+        home: const Hub(),
+      ),
     );
   }
 }
@@ -33,6 +38,20 @@ class Hub extends StatefulWidget {
 
 class _HubState extends State<Hub> {
   int tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    await loadThemeMode();
+    final restored = await api.restoreSession();
+    if (restored && mounted) {
+      setState(() => tab = 0);
+    }
+  }
 
   void changed() {
     if (mounted) {
@@ -94,7 +113,7 @@ class _HubState extends State<Hub> {
       );
       addTab(
         ReaderPage(openArticle: openArticle, explore: true),
-        Icons.explore_outlined,
+        Icons.local_fire_department_outlined,
         'Eksplorasi',
       );
       if (api.member) {
@@ -122,6 +141,7 @@ class _HubState extends State<Hub> {
     }
 
     final selected = tab < pages.length ? tab : 0;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       appBar: AppBar(
@@ -148,10 +168,14 @@ class _HubState extends State<Hub> {
               ),
               icon: const Icon(Icons.people_outline),
             ),
-          const Padding(
-            padding: EdgeInsets.only(right: 18),
-            child: Icon(Icons.newspaper_outlined),
+          IconButton(
+            tooltip: isDark ? 'Mode terang' : 'Mode gelap',
+            onPressed: toggleThemeMode,
+            icon: Icon(
+              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+            ),
           ),
+          const SizedBox(width: 6),
         ],
       ),
       body: KeyedSubtree(
