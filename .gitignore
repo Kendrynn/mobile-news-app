@@ -1,0 +1,65 @@
+# Sensitive & credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Internal / non-public markdown & notes (keep README.md)
+*.md
+!README.md
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+*.ipr
+*.iws
+
+# Logs & temp
+*.log
+tmp/
+temp/
+
+# PHP / Composer
+php/**/vendor/
+vendor/
+
+# Flutter / Dart
+flutter/.dart_tool/
+flutter/.flutter-plugins
+flutter/.flutter-plugins-dependencies
+flutter/.packages
+flutter/build/
+flutter/coverage/
+flutter/doc/api/
+flutter/*.iml
+flutter/android/.gradle/
+flutter/android/captures/
+flutter/android/gradlew
+flutter/android/gradlew.bat
+flutter/android/local.properties
+flutter/android/**/GeneratedPluginRegistrant.java
+flutter/android/app/debug/
+flutter/android/app/profile/
+flutter/android/app/release/
+flutter/ios/Flutter/.last_build_id
+flutter/ios/Flutter/App.framework
+flutter/ios/Flutter/Flutter.framework
+flutter/ios/Flutter/Flutter.podspec
+flutter/ios/Flutter/Generated.xcconfig
+flutter/ios/Flutter/ephemeral/
+flutter/ios/Flutter/app.flx
+flutter/ios/Flutter/app.zip
+flutter/ios/Flutter/flutter_assets/
+flutter/ios/Flutter/flutter_export_environment.sh
+flutter/ios/ServiceDefinitions.json
+flutter/ios/Runner/GeneratedPluginRegistrant.*
+flutter/ios/Pods/
+flutter/linux/flutter/ephemeral/
+flutter/macos/Flutter/ephemeral/
+flutter/windows/flutter/ephemeral/
