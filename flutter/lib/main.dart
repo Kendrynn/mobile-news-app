@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
+import 'pages/admin/dashboard_page.dart';
+import 'pages/admin/manage_page.dart';
 import 'pages/auth/auth_page.dart';
 import 'pages/auth/profile_page.dart';
 import 'pages/reader/basic_detail_page.dart';
@@ -68,12 +70,12 @@ class _HubState extends State<Hub> {
     }
 
     if (api.admin) {
+      addTab(const Dashboard(), Icons.dashboard_outlined, 'Dashboard');
+      addTab(const ManagePage('articles'), Icons.newspaper, 'Berita');
       addTab(
-        const Center(
-          child: Text('Login Admin berhasil. Dashboard dibuat pada Modul 05.'),
-        ),
-        Icons.dashboard_outlined,
-        'Dashboard',
+        const ManagePage('categories'),
+        Icons.category_outlined,
+        'Kategori',
       );
       addTab(ProfilePage(changed: changed), Icons.person_outline, 'Profil');
     } else {
