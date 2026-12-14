@@ -4,7 +4,7 @@ import 'pages/admin/dashboard_page.dart';
 import 'pages/admin/manage_page.dart';
 import 'pages/auth/auth_page.dart';
 import 'pages/auth/profile_page.dart';
-import 'pages/reader/basic_detail_page.dart';
+import 'pages/member/interactive_detail_page.dart';
 import 'pages/reader/reader_page.dart';
 import 'theme/app_theme.dart';
 
@@ -55,8 +55,11 @@ class _HubState extends State<Hub> {
   Future<void> openArticle(BuildContext context, int id) async {
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => BasicDetail(id)),
+      MaterialPageRoute(builder: (_) => InteractiveDetail(id, login: login)),
     );
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -77,6 +80,11 @@ class _HubState extends State<Hub> {
         Icons.category_outlined,
         'Kategori',
       );
+      addTab(
+        const ManagePage('moderation'),
+        Icons.chat_bubble_outline,
+        'Komentar',
+      );
       addTab(ProfilePage(changed: changed), Icons.person_outline, 'Profil');
     } else {
       addTab(
@@ -89,6 +97,13 @@ class _HubState extends State<Hub> {
         Icons.explore_outlined,
         'Eksplorasi',
       );
+      if (api.member) {
+        addTab(
+          ReaderPage(openArticle: openArticle, saved: true),
+          Icons.bookmark_border,
+          'Tersimpan',
+        );
+      }
       if (api.user != null) {
         addTab(ProfilePage(changed: changed), Icons.person_outline, 'Profil');
       } else {
@@ -118,8 +133,22 @@ class _HubState extends State<Hub> {
             letterSpacing: -1,
           ),
         ),
-        actions: const [
-          Padding(
+        actions: [
+          if (api.admin)
+            IconButton(
+              tooltip: 'Kelola member',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('Member')),
+                    body: const ManagePage('members'),
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.people_outline),
+            ),
+          const Padding(
             padding: EdgeInsets.only(right: 18),
             child: Icon(Icons.newspaper_outlined),
           ),
