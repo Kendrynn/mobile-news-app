@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/api_client.dart';
+import 'pages/auth/auth_page.dart';
+import 'pages/auth/profile_page.dart';
 import 'pages/reader/basic_detail_page.dart';
 import 'pages/reader/reader_page.dart';
 import 'theme/app_theme.dart';
@@ -30,6 +32,24 @@ class Hub extends StatefulWidget {
 class _HubState extends State<Hub> {
   int tab = 0;
 
+  void changed() {
+    if (mounted) {
+      setState(() => tab = 0);
+    }
+  }
+
+  Future<bool> login() async {
+    final ok = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(builder: (_) => const AuthPage()),
+    );
+    if (ok == true) {
+      changed();
+      return true;
+    }
+    return false;
+  }
+
   Future<void> openArticle(BuildContext context, int id) async {
     await Navigator.push(
       context,
@@ -47,17 +67,42 @@ class _HubState extends State<Hub> {
       destinations.add(NavigationDestination(icon: Icon(icon), label: label));
     }
 
-    addTab(ReaderPage(openArticle: openArticle), Icons.home_outlined, 'Beranda');
-    addTab(
-      ReaderPage(openArticle: openArticle, explore: true),
-      Icons.explore_outlined,
-      'Eksplorasi',
-    );
-    addTab(
-      const Center(child: Text('Login dan Register dibuat pada Modul 04.')),
-      Icons.login,
-      'Masuk',
-    );
+    if (api.admin) {
+      addTab(
+        const Center(
+          child: Text('Login Admin berhasil. Dashboard dibuat pada Modul 05.'),
+        ),
+        Icons.dashboard_outlined,
+        'Dashboard',
+      );
+      addTab(ProfilePage(changed: changed), Icons.person_outline, 'Profil');
+    } else {
+      addTab(
+        ReaderPage(openArticle: openArticle),
+        Icons.home_outlined,
+        'Beranda',
+      );
+      addTab(
+        ReaderPage(openArticle: openArticle, explore: true),
+        Icons.explore_outlined,
+        'Eksplorasi',
+      );
+      if (api.user != null) {
+        addTab(ProfilePage(changed: changed), Icons.person_outline, 'Profil');
+      } else {
+        addTab(
+          Center(
+            child: FilledButton.icon(
+              onPressed: login,
+              icon: const Icon(Icons.login),
+              label: const Text('Login / Register'),
+            ),
+          ),
+          Icons.login,
+          'Masuk',
+        );
+      }
+    }
 
     final selected = tab < pages.length ? tab : 0;
 
