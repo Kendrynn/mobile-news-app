@@ -25,7 +25,60 @@ if ($action === 'articles') {
             reply(200, ['data' => $row]);
         }
 
-        reply(200, ['data' => query($db, articleSelect() . ' ORDER BY a.id DESC')->fetchAll()]);
+        $q = trim((string)($_GET['q'] ?? ''));
+        $categoryId = (int)($_GET['category_id'] ?? 0);
+        $sort = ($_GET['sort'] ?? 'latest') === 'popular' ? 'popular' : 'latest';
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $limitParam = (int)($_GET['limit'] ?? 0);
+
+        $where = [];
+        $params = [];
+        if ($categoryId > 0) {
+            $where[] = 'a.category_id = ?';
+            $params[] = $categoryId;
+        }
+        if ($q !== '') {
+            $where[] = '(a.title LIKE ? OR a.content LIKE ?)';
+            $like = '%' . $q . '%';
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $whereSql = $where ? (' WHERE ' . implode(' AND ', $where)) : '';
+        $total = (int)query($db, 'SELECT COUNT(*) FROM articles a' . $whereSql, $params)->fetchColumn();
+        $orderSql = $sort === 'popular'
+            ? ' ORDER BY (likes * 2 + comment_count) DESC, a.id DESC'
+            : ' ORDER BY a.id DESC';
+
+        if ($limitParam > 0) {
+            $limit = min(50, max(1, $limitParam));
+            $offset = ($page - 1) * $limit;
+            $rows = query(
+                $db,
+                articleSelect() . $whereSql . $orderSql . " LIMIT $limit OFFSET $offset",
+                $params
+            )->fetchAll();
+            reply(200, [
+                'data' => $rows,
+                'meta' => [
+                    'page' => $page,
+                    'limit' => $limit,
+                    'total' => $total,
+                    'has_more' => ($offset + count($rows)) < $total,
+                ],
+            ]);
+        }
+
+        $rows = query($db, articleSelect() . $whereSql . $orderSql, $params)->fetchAll();
+        reply(200, [
+            'data' => $rows,
+            'meta' => [
+                'page' => 1,
+                'limit' => $total,
+                'total' => $total,
+                'has_more' => false,
+            ],
+        ]);
     }
 
     $user = requireRole($db, 'admin');

@@ -46,6 +46,8 @@ if ($action === 'login' && $method === 'POST') {
         reply(401, ['message' => 'Email atau password salah']);
     }
 
+    query($db, 'DELETE FROM sessions WHERE expires_at <= NOW()');
+
     $token = bin2hex(random_bytes(32));
     query(
         $db,
@@ -80,4 +82,35 @@ if ($action === 'profile' && $method === 'PUT') {
     query($db, 'UPDATE users SET name = ? WHERE id = ?', [$name, $user['id']]);
     $user['name'] = $name;
     reply(200, ['data' => $user]);
+}
+
+if ($action === 'password' && $method === 'PUT') {
+    $user = currentUser($db);
+    $body = input();
+    $current = is_string($body['current_password'] ?? null) ? $body['current_password'] : '';
+    $next = is_string($body['new_password'] ?? null) ? $body['new_password'] : '';
+
+    if (strlen($next) < 8 || strlen($next) > 72) {
+        reply(422, ['message' => 'Password baru harus 8–72 byte']);
+    }
+
+    $row = query($db, 'SELECT password_hash FROM users WHERE id = ?', [$user['id']])->fetch();
+    if (!$row || !password_verify($current, $row['password_hash'])) {
+        reply(401, ['message' => 'Password lama tidak sesuai']);
+    }
+
+    query(
+        $db,
+        'UPDATE users SET password_hash = ? WHERE id = ?',
+        [password_hash($next, PASSWORD_DEFAULT), $user['id']]
+    );
+
+    $currentHash = hash('sha256', $_SERVER['HTTP_X_AUTH_TOKEN'] ?? '');
+    query(
+        $db,
+        'DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?',
+        [$user['id'], $currentHash]
+    );
+
+    reply(200, ['message' => 'Password berhasil diperbarui']);
 }
