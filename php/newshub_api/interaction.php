@@ -3,27 +3,60 @@
 if ($action === 'comments') {
     if ($method === 'GET') {
         article($db, $id);
+        $user = currentUser($db, true);
+        $userId = $user ? (int)$user['id'] : 0;
         $rows = query(
             $db,
-            'SELECT m.*, u.name
+            'SELECT m.*, u.name,
+               (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = m.id) AS likes,
+               EXISTS(
+                 SELECT 1 FROM comment_likes cl WHERE cl.comment_id = m.id AND cl.user_id = ?
+               ) AS liked
              FROM comments m
              JOIN users u ON m.user_id = u.id
-             WHERE article_id = ?
+             WHERE m.article_id = ?
              ORDER BY m.id DESC',
-            [$id]
+            [$userId, $id]
         )->fetchAll();
+        foreach ($rows as &$row) {
+            $row['likes'] = (int)$row['likes'];
+            $row['liked'] = (bool)$row['liked'];
+        }
+        unset($row);
         reply(200, ['data' => $rows]);
     }
 
     if ($method === 'POST') {
         $user = requireRole($db, 'member');
         article($db, $id);
-        $text = field(input(), 'comment');
+        $body = input();
+        $text = field($body, 'comment');
         if (mb_strlen($text) < 1 || mb_strlen($text) > 1000) {
             reply(422, ['message' => 'Komentar 1–1000 karakter']);
         }
-        query($db, 'INSERT INTO comments (user_id, article_id, comment) VALUES (?, ?, ?)', [$user['id'], $id, $text]);
-        reply(201, ['message' => 'Komentar dikirim']);
+
+        $parentId = (int)($body['parent_id'] ?? 0);
+        if ($parentId > 0) {
+            $parent = query(
+                $db,
+                'SELECT id, parent_id FROM comments WHERE id = ? AND article_id = ?',
+                [$parentId, $id]
+            )->fetch();
+            if (!$parent) {
+                reply(404, ['message' => 'Komentar yang dibalas tidak ditemukan']);
+            }
+            // Jaga struktur tetap 1 tingkat agar tampilan diskusi rapi.
+            $parentId = $parent['parent_id'] ? (int)$parent['parent_id'] : (int)$parent['id'];
+        } else {
+            $parentId = null;
+        }
+
+        query(
+            $db,
+            'INSERT INTO comments (user_id, article_id, parent_id, comment) VALUES (?, ?, ?, ?)',
+            [$user['id'], $id, $parentId, $text]
+        );
+        reply(201, ['message' => $parentId ? 'Balasan dikirim' : 'Komentar dikirim']);
     }
 
     if ($method === 'DELETE') {
@@ -39,6 +72,27 @@ if ($action === 'comments') {
         query($db, 'DELETE FROM comments WHERE id = ?', [$id]);
         reply(200, ['message' => 'Komentar dihapus']);
     }
+}
+
+if ($action === 'comment_likes' && $method === 'PUT') {
+    $user = requireRole($db, 'member');
+    if (!query($db, 'SELECT id FROM comments WHERE id = ?', [$id])->fetch()) {
+        reply(404, ['message' => 'Komentar tidak ditemukan']);
+    }
+
+    $exists = query(
+        $db,
+        'SELECT 1 FROM comment_likes WHERE user_id = ? AND comment_id = ?',
+        [$user['id'], $id]
+    )->fetchColumn();
+
+    if ($exists) {
+        query($db, 'DELETE FROM comment_likes WHERE user_id = ? AND comment_id = ?', [$user['id'], $id]);
+        reply(200, ['message' => 'Like komentar dibatalkan', 'liked' => false]);
+    }
+
+    query($db, 'INSERT INTO comment_likes (user_id, comment_id) VALUES (?, ?)', [$user['id'], $id]);
+    reply(200, ['message' => 'Komentar disukai', 'liked' => true]);
 }
 
 if ($action === 'reactions' && $method === 'PUT') {

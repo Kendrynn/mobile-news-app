@@ -1,10 +1,10 @@
 -- Skema database NewsHub RBAC (Modul 01)
 -- Database baru agar versi praktikum lama tidak tertimpa.
-CREATE DATABASE IF NOT EXISTS newshub_rbac
+CREATE DATABASE IF NOT EXISTS portal_berita
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
-USE newshub_rbac;
+USE portal_berita;
 
 CREATE TABLE IF NOT EXISTS users (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -44,10 +44,20 @@ CREATE TABLE IF NOT EXISTS comments (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
   article_id INT UNSIGNED NOT NULL,
+  parent_id INT UNSIGNED NULL DEFAULT NULL,
   comment VARCHAR(1000) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+  FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE,
+  FOREIGN KEY (parent_id) REFERENCES comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS comment_likes (
+  user_id INT UNSIGNED NOT NULL,
+  comment_id INT UNSIGNED NOT NULL,
+  PRIMARY KEY (user_id, comment_id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS reactions (
@@ -70,8 +80,8 @@ CREATE TABLE IF NOT EXISTS bookmarks (
 -- Akun database terbatas untuk aplikasi PHP (latihan lokal)
 CREATE USER IF NOT EXISTS 'newshub_app'@'localhost' IDENTIFIED BY 'NewsHubLab_2026!';
 CREATE USER IF NOT EXISTS 'newshub_app'@'127.0.0.1' IDENTIFIED BY 'NewsHubLab_2026!';
-GRANT SELECT, INSERT, UPDATE, DELETE ON newshub_rbac.* TO 'newshub_app'@'localhost';
-GRANT SELECT, INSERT, UPDATE, DELETE ON newshub_rbac.* TO 'newshub_app'@'127.0.0.1';
+GRANT SELECT, INSERT, UPDATE, DELETE ON portal_berita.* TO 'newshub_app'@'localhost';
+GRANT SELECT, INSERT, UPDATE, DELETE ON portal_berita.* TO 'newshub_app'@'127.0.0.1';
 
 -- Data awal kategori & akun demo (password: NewsDemo2026!)
 INSERT IGNORE INTO categories (name) VALUES
