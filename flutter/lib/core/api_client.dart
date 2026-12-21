@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,10 +25,15 @@ class ArticlePageResult {
 class Api {
   static const _tokenKey = 'newshub_auth_token';
 
-  static const base = String.fromEnvironment(
-    'API_URL',
-    defaultValue: 'http://10.0.2.2/newshub_api/index.php',
-  );
+  static const _envBase = String.fromEnvironment('API_URL');
+
+  static String get base {
+    if (_envBase.isNotEmpty) return _envBase;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'http://10.0.2.2/newshub_api/index.php';
+    }
+    return 'http://localhost/newshub_api/index.php';
+  }
 
   String? token;
   Json? user;
