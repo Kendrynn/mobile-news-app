@@ -28,7 +28,9 @@ class Api {
   static const _envBase = String.fromEnvironment('API_URL');
 
   static String get base {
-    if (_envBase.isNotEmpty) return _envBase;
+    if (_envBase.isNotEmpty) {
+      return _envBase;
+    }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       return 'http://10.0.2.2/newshub_api/index.php';
     }
