@@ -35,16 +35,18 @@ if ($action === 'comments') {
             reply(422, ['message' => 'Komentar 1–1000 karakter']);
         }
 
+        $replyTargetUserId = 0;
         $parentId = (int)($body['parent_id'] ?? 0);
         if ($parentId > 0) {
             $parent = query(
                 $db,
-                'SELECT id, parent_id FROM comments WHERE id = ? AND article_id = ?',
+                'SELECT id, parent_id, user_id FROM comments WHERE id = ? AND article_id = ?',
                 [$parentId, $id]
             )->fetch();
             if (!$parent) {
                 reply(404, ['message' => 'Komentar yang dibalas tidak ditemukan']);
             }
+            $replyTargetUserId = (int)$parent['user_id'];
             // Jaga struktur tetap 1 tingkat agar tampilan diskusi rapi.
             $parentId = $parent['parent_id'] ? (int)$parent['parent_id'] : (int)$parent['id'];
         } else {
@@ -56,6 +58,18 @@ if ($action === 'comments') {
             'INSERT INTO comments (user_id, article_id, parent_id, comment) VALUES (?, ?, ?, ?)',
             [$user['id'], $id, $parentId, $text]
         );
+        $newCommentId = (int)$db->lastInsertId();
+
+        if ($replyTargetUserId > 0 && $replyTargetUserId !== (int)$user['id']) {
+            $msg = $user['name'] . ' membalas komentar Anda';
+            query(
+                $db,
+                'INSERT INTO notifications (user_id, actor_id, article_id, comment_id, message)
+                 VALUES (?, ?, ?, ?, ?)',
+                [$replyTargetUserId, $user['id'], $id, $newCommentId, $msg]
+            );
+        }
+
         reply(201, ['message' => $parentId ? 'Balasan dikirim' : 'Komentar dikirim']);
     }
 
