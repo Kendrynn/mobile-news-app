@@ -69,6 +69,21 @@ CREATE TABLE IF NOT EXISTS reactions (
   FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,       -- penerima notifikasi (pemilik komentar yang dibalas)
+  actor_id INT UNSIGNED NOT NULL,      
+  article_id INT UNSIGNED NOT NULL,    
+  comment_id INT UNSIGNED NOT NULL,    
+  message VARCHAR(255) NOT NULL,
+  is_read TINYINT(1) NOT NULL DEFAULT 0,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (actor_id) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE,
+  FOREIGN KEY (comment_id) REFERENCES comments(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS bookmarks (
   user_id INT UNSIGNED NOT NULL,
   article_id INT UNSIGNED NOT NULL,

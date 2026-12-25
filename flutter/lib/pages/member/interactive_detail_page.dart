@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/api_client.dart';
 import '../../utils/date_format.dart';
 import '../../utils/dialogs.dart';
@@ -20,6 +21,7 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
   final comment = TextEditingController();
   late Future<List<dynamic>> future;
   bool busy = false;
+  bool sortByLikes = false;
 
   @override
   void initState() {
@@ -176,6 +178,50 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
     );
   }
 
+  String _mentionTag(String name) =>
+      '@${name.trim().replaceAll(RegExp(r'\s+'), '')}';
+
+  Widget _commentText(
+    String text,
+    ColorScheme scheme, {
+    String? fallbackReplyTo,
+  }) {
+    final mentionStyle = TextStyle(
+      color: scheme.primary,
+      fontWeight: FontWeight.w600,
+    );
+
+    if (text.startsWith('@')) {
+      final space = text.indexOf(' ');
+      if (space > 1) {
+        return Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(text: text.substring(0, space), style: mentionStyle),
+              TextSpan(text: text.substring(space)),
+            ],
+          ),
+        );
+      }
+    }
+
+    if (fallbackReplyTo != null && fallbackReplyTo.trim().isNotEmpty) {
+      return Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '${_mentionTag(fallbackReplyTo)} ',
+              style: mentionStyle,
+            ),
+            TextSpan(text: text),
+          ],
+        ),
+      );
+    }
+
+    return Text(text);
+  }
+
   Future<void> _replyToComment(Json item) async {
     if (!api.member) {
       await action('POST', 'comments');
@@ -234,18 +280,21 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
     ctrl.dispose();
 
     if (text != null && text.isNotEmpty && mounted) {
+      final mention = _mentionTag(str(item['name']));
+      final replyBody = text.startsWith('@') ? text : '$mention $text';
       await action(
         'POST',
         'comments',
-        body: {
-          'comment': text,
-          'parent_id': number(item['id']),
-        },
+        body: {'comment': replyBody, 'parent_id': number(item['id'])},
       );
     }
   }
 
-  Widget _commentCard(Json item, {bool isReply = false}) {
+  Widget _commentCard(
+    Json item, {
+    bool isReply = false,
+    String? replyToName,
+  }) {
     final scheme = Theme.of(context).colorScheme;
     final commentId = number(item['id']);
     final likes = number(item['likes']);
@@ -264,10 +313,7 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
               children: [
                 CircleAvatar(
                   radius: isReply ? 14 : 16,
-                  child: Icon(
-                    Icons.person_outline,
-                    size: isReply ? 16 : 18,
-                  ),
+                  child: Icon(Icons.person_outline, size: isReply ? 16 : 18),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -308,15 +354,20 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(str(item['comment'])),
+            _commentText(
+              str(item['comment']),
+              scheme,
+              fallbackReplyTo: isReply ? replyToName : null,
+            ),
             const SizedBox(height: 4),
             Row(
               children: [
                 TextButton.icon(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    foregroundColor:
-                        liked ? scheme.primary : scheme.onSurfaceVariant,
+                    foregroundColor: liked
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
                   ),
                   onPressed: busy
                       ? null
@@ -344,8 +395,14 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
     );
 
     if (!isReply) return card;
-    return Padding(
-      padding: const EdgeInsets.only(left: 28),
+    return Container(
+      margin: const EdgeInsets.only(left: 16),
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        border: Border(
+          left: BorderSide(color: scheme.outlineVariant, width: 2),
+        ),
+      ),
       child: card,
     );
   }
@@ -371,6 +428,12 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
           final mainComments = comments
               .where((item) => number(item['parent_id']) == 0)
               .toList();
+
+          if (sortByLikes) {
+            mainComments.sort(
+              (a, b) => number(b['likes']).compareTo(number(a['likes'])),
+            );
+          }
           final repliesByParent = <int, List<Json>>{};
           for (final item in comments) {
             final parentId = number(item['parent_id']);
@@ -398,16 +461,16 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                             'PUT',
                             'reactions',
                             body: {
-                              'reaction_type':
-                                  reaction == 'like' ? 'none' : 'like',
+                              'reaction_type': reaction == 'like'
+                                  ? 'none'
+                                  : 'like',
                             },
                           ),
                   ),
                   FilterChip(
                     side: BorderSide.none,
                     label: Text('${article['dislikes']} Dislike'),
-                    avatar:
-                        const Icon(Icons.thumb_down_alt_outlined, size: 18),
+                    avatar: const Icon(Icons.thumb_down_alt_outlined, size: 18),
                     selected: reaction == 'dislike',
                     onSelected: busy
                         ? null
@@ -415,8 +478,9 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                             'PUT',
                             'reactions',
                             body: {
-                              'reaction_type':
-                                  reaction == 'dislike' ? 'none' : 'dislike',
+                              'reaction_type': reaction == 'dislike'
+                                  ? 'none'
+                                  : 'dislike',
                             },
                           ),
                   ),
@@ -428,10 +492,7 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                     label: Text(saved ? 'Tersimpan' : 'Simpan'),
                     onPressed: busy
                         ? null
-                        : () => action(
-                            saved ? 'DELETE' : 'PUT',
-                            'bookmarks',
-                          ),
+                        : () => action(saved ? 'DELETE' : 'PUT', 'bookmarks'),
                   ),
                   ActionChip(
                     side: BorderSide.none,
@@ -496,7 +557,11 @@ class _InteractiveDetailState extends State<InteractiveDetail> {
                 for (final reply
                     in (repliesByParent[number(item['id'])] ?? const <Json>[])
                         .reversed)
-                  _commentCard(reply, isReply: true),
+                  _commentCard(
+                    reply,
+                    isReply: true,
+                    replyToName: str(item['name']),
+                  ),
               ],
             ],
           );
