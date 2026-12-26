@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+
 import 'core/api_client.dart';
 import 'pages/admin/dashboard_page.dart';
 import 'pages/admin/manage_page.dart';
 import 'pages/auth/auth_page.dart';
 import 'pages/auth/profile_page.dart';
 import 'pages/member/interactive_detail_page.dart';
+import 'pages/member/notifications_page.dart';
 import 'pages/reader/reader_page.dart';
 import 'theme/app_theme.dart';
 
@@ -38,11 +41,20 @@ class Hub extends StatefulWidget {
 
 class _HubState extends State<Hub> {
   int tab = 0;
+  int unreadNotifications = 0;
+  bool _hasLoadedNotifications = false;
+  Timer? _notifTimer;
 
   @override
   void initState() {
     super.initState();
     _initSession();
+  }
+
+  @override
+  void dispose() {
+    _notifTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _initSession() async {
@@ -51,12 +63,66 @@ class _HubState extends State<Hub> {
     if (restored && mounted) {
       setState(() => tab = 0);
     }
+    _syncNotificationPolling();
+  }
+
+  void _syncNotificationPolling() {
+    _notifTimer?.cancel();
+    if (api.user == null) {
+      _hasLoadedNotifications = false;
+      if (mounted && unreadNotifications != 0) {
+        setState(() => unreadNotifications = 0);
+      }
+      return;
+    }
+
+    _loadUnreadNotifications();
+    _notifTimer = Timer.periodic(
+      const Duration(seconds: 20),
+      (_) => _loadUnreadNotifications(),
+    );
+  }
+
+  Future<void> _loadUnreadNotifications() async {
+    if (api.user == null) return;
+    try {
+      final res = await api.request('GET', 'notifications');
+      final nextUnread = number(res['unread_count']);
+      if (!mounted) return;
+      final hasNew = _hasLoadedNotifications && nextUnread > unreadNotifications;
+      _hasLoadedNotifications = true;
+      setState(() => unreadNotifications = nextUnread);
+      if (hasNew) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Ada balasan baru pada komentar Anda'),
+            action: SnackBarAction(
+              label: 'Lihat',
+              onPressed: _openNotifications,
+            ),
+          ),
+        );
+      }
+    } catch (_) {
+      // Abaikan gangguan jaringan saat sinkronisasi notifikasi di latar belakang.
+    }
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NotificationsPage(openArticle: openArticle),
+      ),
+    );
+    _loadUnreadNotifications();
   }
 
   void changed() {
     if (mounted) {
       setState(() => tab = 0);
     }
+    _syncNotificationPolling();
   }
 
   Future<bool> login() async {
@@ -142,18 +208,59 @@ class _HubState extends State<Hub> {
 
     final selected = tab < pages.length ? tab : 0;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final userName = str(api.user?['name']).trim();
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'NewsHub.',
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 28,
-            letterSpacing: -1,
-          ),
+        toolbarHeight: api.user != null ? 68 : null,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'NewsHub.',
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 28,
+                letterSpacing: -1,
+                height: 1.1,
+              ),
+            ),
+            if (api.user != null) ...[
+              const SizedBox(height: 2),
+              Text.rich(
+                TextSpan(
+                  text: userName.isEmpty ? 'Selamat datang' : 'Selamat datang, ',
+                  children: [
+                    if (userName.isNotEmpty)
+                      TextSpan(
+                        text: userName,
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                  ],
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ],
         ),
         actions: [
+          if (api.user != null)
+            IconButton(
+              tooltip: 'Notifikasi',
+              onPressed: _openNotifications,
+              icon: Badge.count(
+                count: unreadNotifications,
+                isLabelVisible: unreadNotifications > 0,
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
           if (api.admin)
             IconButton(
               tooltip: 'Kelola member',

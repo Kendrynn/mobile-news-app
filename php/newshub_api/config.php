@@ -51,7 +51,7 @@ function db(): PDO
     if ($pdo === null) {
         $host = envValue('DB_HOST', '127.0.0.1');
         $port = envValue('DB_PORT', '3306');
-        $name = envValue('DB_NAME', 'newshub_rbac');
+        $name = envValue('DB_NAME', 'portal_berita');
         $user = envValue('DB_USER', 'newshub_app');
         $pass = envValue('DB_PASS', '');
 
