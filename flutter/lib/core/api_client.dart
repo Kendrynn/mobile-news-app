@@ -10,6 +10,19 @@ int number(Object? value) => int.tryParse('$value') ?? 0;
 
 String str(Object? value) => value?.toString() ?? '';
 
+List<String> articleImages(Json article) {
+  final raw = article['images'];
+  if (raw is List) {
+    final list = raw
+        .map((e) => str(e).trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (list.isNotEmpty) return list;
+  }
+  final single = str(article['image_url']).trim();
+  return single.isEmpty ? [] : [single];
+}
+
 class ArticlePageResult {
   final List<Json> items;
   final bool hasMore;

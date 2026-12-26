@@ -136,11 +136,14 @@ if ($action === 'bookmarks') {
     $user = requireRole($db, 'member');
 
     if ($method === 'GET') {
-        $rows = query(
+        $rows = attachArticleImages(
             $db,
-            articleSelect() . ' JOIN bookmarks b ON b.article_id = a.id WHERE b.user_id = ? ORDER BY a.id DESC',
-            [$user['id']]
-        )->fetchAll();
+            query(
+                $db,
+                articleSelect() . ' JOIN bookmarks b ON b.article_id = a.id WHERE b.user_id = ? ORDER BY a.id DESC',
+                [$user['id']]
+            )->fetchAll()
+        );
         reply(200, ['data' => $rows]);
     }
 

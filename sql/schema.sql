@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS articles (
   FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE RESTRICT
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS article_images (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  article_id INT UNSIGNED NOT NULL,
+  image_url VARCHAR(500) NOT NULL,
+  sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+  FOREIGN KEY (article_id) REFERENCES articles(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE IF NOT EXISTS comments (
   id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   user_id INT UNSIGNED NOT NULL,
@@ -143,3 +151,17 @@ CROSS JOIN users u
 WHERE c.name = 'Kesehatan'
   AND u.email = 'admin@example.com'
   AND NOT EXISTS (SELECT 1 FROM articles WHERE title = 'Aktif bergerak di tengah kesibukan kuliah');
+
+INSERT INTO article_images (article_id, image_url, sort_order)
+SELECT a.id, img.url, img.ord
+FROM articles a
+JOIN (
+  SELECT 'AI dan masa depan pembelajaran' AS title, 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=900' AS url, 0 AS ord
+  UNION ALL SELECT 'AI dan masa depan pembelajaran', 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=900', 1
+  UNION ALL SELECT 'AI dan masa depan pembelajaran', 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=900', 2
+  UNION ALL SELECT 'Ruang belajar dan budaya membaca', 'https://images.unsplash.com/photo-1507842217343-583bb7270b66?w=900', 0
+  UNION ALL SELECT 'Ruang belajar dan budaya membaca', 'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?w=900', 1
+  UNION ALL SELECT 'Aktif bergerak di tengah kesibukan kuliah', 'https://images.unsplash.com/photo-1534438327276-14e5300c3a48?w=900', 0
+  UNION ALL SELECT 'Aktif bergerak di tengah kesibukan kuliah', 'https://images.unsplash.com/photo-1517836357463-d25dfeac3438?w=900', 1
+) img ON img.title = a.title
+WHERE NOT EXISTS (SELECT 1 FROM article_images ai WHERE ai.article_id = a.id);

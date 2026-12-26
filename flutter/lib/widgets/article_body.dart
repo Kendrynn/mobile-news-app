@@ -40,7 +40,7 @@ class ArticleBody extends StatelessWidget {
           style: TextStyle(color: scheme.onSurfaceVariant),
         ),
         const SizedBox(height: 18),
-        NewsImage(str(article['image_url']), height: 240),
+        NewsImageSlider(articleImages(article), height: 240),
         const SizedBox(height: 20),
         Text(
           str(article['content']),

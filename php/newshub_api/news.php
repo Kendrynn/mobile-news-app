@@ -53,11 +53,14 @@ if ($action === 'articles') {
         if ($limitParam > 0) {
             $limit = min(50, max(1, $limitParam));
             $offset = ($page - 1) * $limit;
-            $rows = query(
+            $rows = attachArticleImages(
                 $db,
-                articleSelect() . $whereSql . $orderSql . " LIMIT $limit OFFSET $offset",
-                $params
-            )->fetchAll();
+                query(
+                    $db,
+                    articleSelect() . $whereSql . $orderSql . " LIMIT $limit OFFSET $offset",
+                    $params
+                )->fetchAll()
+            );
             reply(200, [
                 'data' => $rows,
                 'meta' => [
@@ -69,7 +72,7 @@ if ($action === 'articles') {
             ]);
         }
 
-        $rows = query($db, articleSelect() . $whereSql . $orderSql, $params)->fetchAll();
+        $rows = attachArticleImages($db, query($db, articleSelect() . $whereSql . $orderSql, $params)->fetchAll());
         reply(200, [
             'data' => $rows,
             'meta' => [
@@ -84,13 +87,15 @@ if ($action === 'articles') {
     $user = requireRole($db, 'admin');
 
     if ($method === 'POST') {
-        $fields = articleFields($db, input());
+        [$categoryId, $title, $content, $cover, $images] = articleFields($db, input());
         query(
             $db,
             'INSERT INTO articles (category_id, title, content, image_url, author_id) VALUES (?, ?, ?, ?, ?)',
-            array_merge($fields, [$user['id']])
+            [$categoryId, $title, $content, $cover, $user['id']]
         );
-        reply(201, ['data' => article($db, (int)$db->lastInsertId())]);
+        $newId = (int)$db->lastInsertId();
+        saveArticleImages($db, $newId, $images);
+        reply(201, ['data' => article($db, $newId)]);
     }
 
     if ($id < 1) {
@@ -99,11 +104,13 @@ if ($action === 'articles') {
     article($db, $id);
 
     if ($method === 'PUT') {
+        [$categoryId, $title, $content, $cover, $images] = articleFields($db, input());
         query(
             $db,
             'UPDATE articles SET category_id = ?, title = ?, content = ?, image_url = ? WHERE id = ?',
-            array_merge(articleFields($db, input()), [$id])
+            [$categoryId, $title, $content, $cover, $id]
         );
+        saveArticleImages($db, $id, $images);
         reply(200, ['data' => article($db, $id)]);
     }
 
