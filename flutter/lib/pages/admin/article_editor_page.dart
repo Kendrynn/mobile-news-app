@@ -19,9 +19,7 @@ class _ArticleEditorState extends State<ArticleEditor> {
   late final content = TextEditingController(
     text: str(widget.row?['content']),
   );
-  late final image = TextEditingController(
-    text: str(widget.row?['image_url']),
-  );
+  late final List<TextEditingController> imageCtrls;
 
   late Future<List<Json>> cats;
   int? category;
@@ -31,6 +29,11 @@ class _ArticleEditorState extends State<ArticleEditor> {
   void initState() {
     super.initState();
     category = widget.row == null ? null : number(widget.row!['category_id']);
+    final initialImages =
+        widget.row == null ? <String>[] : articleImages(widget.row!);
+    imageCtrls = (initialImages.isEmpty ? [''] : initialImages)
+        .map((url) => TextEditingController(text: url))
+        .toList();
     cats = api.list('categories');
   }
 
@@ -38,23 +41,32 @@ class _ArticleEditorState extends State<ArticleEditor> {
   void dispose() {
     title.dispose();
     content.dispose();
-    image.dispose();
+    for (final ctrl in imageCtrls) {
+      ctrl.dispose();
+    }
     super.dispose();
   }
+
+  List<String> get _previewImages => imageCtrls
+      .map((c) => c.text.trim())
+      .where((u) => u.isNotEmpty)
+      .toList();
 
   Future<void> save() async {
     if (!form.currentState!.validate()) return;
     setState(() => busy = true);
 
+    final images = _previewImages;
     try {
       await api.request(
         widget.row == null ? 'POST' : 'PUT',
         'articles',
         id: widget.row == null ? null : number(widget.row!['id']),
         body: {
-          'title': title.text,
-          'content': content.text,
-          'image_url': image.text,
+          'title': title.text.trim(),
+          'content': content.text.trim(),
+          'image_url': images.isEmpty ? '' : images.first,
+          'images': images,
           'category_id': category,
         },
       );
@@ -130,28 +142,64 @@ class _ArticleEditorState extends State<ArticleEditor> {
                   validator: (value) => value == null ? 'Pilih kategori' : null,
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
-                  controller: image,
-                  decoration: const InputDecoration(
-                    labelText: 'URL gambar HTTPS (opsional)',
-                    hintText: 'https://...',
+                ...List.generate(imageCtrls.length, (index) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TextFormField(
+                      controller: imageCtrls[index],
+                      decoration: InputDecoration(
+                        labelText: index == 0
+                            ? 'URL gambar ${index + 1} HTTPS (opsional)'
+                            : 'URL gambar ${index + 1} HTTPS',
+                        hintText: 'https://...',
+                        suffixIcon: imageCtrls.length > 1
+                            ? IconButton(
+                                tooltip: 'Hapus gambar',
+                                onPressed: busy
+                                    ? null
+                                    : () => setState(() {
+                                        final removed = imageCtrls.removeAt(
+                                          index,
+                                        );
+                                        removed.dispose();
+                                      }),
+                                icon: const Icon(Icons.close),
+                              )
+                            : null,
+                      ),
+                      onChanged: (_) => setState(() {}),
+                      validator: (value) {
+                        final text = (value ?? '').trim();
+                        if (text.isEmpty) return null;
+                        if (text.length > 500) {
+                          return 'URL maksimal 500 karakter';
+                        }
+                        final uri = Uri.tryParse(text);
+                        if (uri == null ||
+                            uri.scheme != 'https' ||
+                            uri.host.isEmpty) {
+                          return 'URL gambar harus diawali https:// yang valid';
+                        }
+                        return null;
+                      },
+                    ),
+                  );
+                }),
+                if (imageCtrls.length < 10)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: busy
+                          ? null
+                          : () => setState(
+                              () => imageCtrls.add(TextEditingController()),
+                            ),
+                      icon: const Icon(Icons.add_photo_alternate_outlined),
+                      label: const Text('Tambah gambar'),
+                    ),
                   ),
-                  onChanged: (_) => setState(() {}),
-                  validator: (value) {
-                    final text = (value ?? '').trim();
-                    if (text.isEmpty) return null;
-                    if (text.length > 500) return 'URL maksimal 500 karakter';
-                    final uri = Uri.tryParse(text);
-                    if (uri == null ||
-                        uri.scheme != 'https' ||
-                        uri.host.isEmpty) {
-                      return 'URL gambar harus diawali https:// yang valid';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 10),
-                NewsImage(image.text, height: 140),
+                const SizedBox(height: 6),
+                NewsImageSlider(_previewImages, height: 160),
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: content,

@@ -20,6 +20,8 @@ class NewsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final images = articleImages(article);
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -30,7 +32,7 @@ class NewsCard extends StatelessWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    NewsImage(str(article['image_url']), height: 210),
+                    NewsImageSlider(images, height: 210),
                     const SizedBox(height: 12),
                     _info(context),
                   ],
@@ -40,7 +42,37 @@ class NewsCard extends StatelessWidget {
                   children: [
                     SizedBox(
                       width: 105,
-                      child: NewsImage(str(article['image_url']), height: 104),
+                      child: Stack(
+                        children: [
+                          NewsImage(
+                            images.isEmpty ? '' : images.first,
+                            height: 104,
+                          ),
+                          if (images.length > 1)
+                            Positioned(
+                              right: 6,
+                              bottom: 6,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black54,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${images.length} foto',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(child: _info(context)),
